@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest';
+import { MODEL_CATALOG, getModelById } from './models';
+import { computeRawCost, optimizeWorkloads } from './costEngine';
+const w=(id:string,m:string,r:number,i:number,o:number,c:"simple"|"medium"|"complex",cr:number,a:boolean,l:boolean)=>({id,name:id,modelId:m,monthlyRequests:r,avgInputTokens:i,avgOutputTokens:o,complexity:c,cacheableRatio:cr,isAsync:a,latencySensitive:l});
+describe('TokenTrim Cost Engine', () => {
+  it('1. 18 models across 6 providers', () => { expect(MODEL_CATALOG.length).toBe(18); expect(new Set(MODEL_CATALOG.map(m => m.provider)).size).toBe(6); });
+  it('2. exact GPT-4o baseline math', () => { expect(computeRawCost(getModelById('openai/gpt-4o')!, 10e6, 2e6)).toBe(45); });
+  it('3. downgrades simple frontier task to budget', () => { const r = optimizeWorkloads([w('1','anthropic/claude-opus-5.6',1e5,1000,100,'simple',0,false,true)]); expect(r.workloads[0].recommendedModel.tier).toBe('budget'); expect(r.workloads[0].levers.downgradeSavings).toBeGreaterThan(0); });
+  it('4. protects complex frontier tasks from downgrade', () => { const r = optimizeWorkloads([w('2','openai/gpt-5.4',1e4,4000,1500,'complex',0,false,true)]); expect(r.workloads[0].recommendedModel.id).toBe('openai/gpt-5.4'); expect(r.workloads[0].levers.downgradeSavings).toBe(0); });
+  it('5. applies prompt caching savings', () => { const r = optimizeWorkloads([w('3','openai/gpt-5.4',2e4,5000,500,'complex',0.8,false,true)]); expect(r.workloads[0].levers.cachingSavings).toBeGreaterThan(0); });
+  it('6. applies 50% batch discount for async tasks', () => { const r = optimizeWorkloads([w('4','openai/gpt-5.4',5e4,2000,500,'complex',0,true,false)]); expect(r.workloads[0].afterBatchCost).toBeCloseTo(r.workloads[0].afterCachingCost * 0.5, 2); });
+  it('7. skips batch when unsupported (DeepSeek)', () => { const r = optimizeWorkloads([w('5','deepseek/deepseek-v4-pro',5e4,2000,500,'complex',0,true,false)]); expect(r.workloads[0].levers.batchSavings).toBe(0); });
+  it('8. prevents double-counting across all 4 levers', () => { const r = optimizeWorkloads([w('6','anthropic/claude-opus-5.6',1e5,2000,400,'medium',0.5,true,false)]); const x = r.workloads[0]; const sum = x.levers.downgradeSavings + x.levers.cachingSavings + x.levers.batchSavings + x.levers.meterlineSavings; expect(x.finalWithMeterlineCost).toBeCloseTo(x.afterBatchCost * 0.8, 2); expect(x.baselineMonthlyCost - x.finalWithMeterlineCost).toBeCloseTo(sum, 1); });
+  it('9. handles zero requests cleanly', () => { const r = optimizeWorkloads([w('7','groq/llama-3.1-8b-instant',0,1000,500,'simple',0.5,true,false)]); expect(r.totalBaselineMonthly).toBe(0); });
+  it('10. aggregates multi-workload annualized savings', () => { const r = optimizeWorkloads([w('a','openai/gpt-4o',5e4,1000,300,'simple',0.3,false,true), w('b','anthropic/claude-opus-5.6',1e4,3000,1000,'complex',0.6,false,true)]); expect(r.annualizedSavingsWithMeterline).toBeCloseTo(r.totalWithMeterlineSavingsMonthly * 12, 1); });
+});
