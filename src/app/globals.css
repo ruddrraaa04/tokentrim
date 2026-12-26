@@ -1,26 +1,20 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@keyframes slideUpFade {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@keyframes pulseSoft {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.22); }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+.animate-enter { animation: slideUpFade 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-enter-1 { animation-delay: 70ms; }
+.animate-enter-2 { animation-delay: 140ms; }
+.animate-enter-3 { animation-delay: 210ms; }
+.live-dot { animation: pulseSoft 2.2s ease-in-out infinite; }
+.bar-spring { transition: width 0.65s cubic-bezier(0.16, 1, 0.3, 1); }
+.card-lift { transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease; }
+.card-lift:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -12px rgba(17, 19, 21, 0.09); }
